@@ -1,0 +1,426 @@
+// ParkSafe — Prisma Schema
+// PostgreSQL + PostGIS
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [postgis, uuidOssp(map: "uuid-ossp")]
+}
+
+// ─── Enums ──────────────────────────────────────────────────────────────────────
+
+enum UserRole {
+  CLIENT
+  PROVIDER
+  ADMIN
+}
+
+enum VehicleType {
+  TWO_WHEELER
+  FOUR_WHEELER
+}
+
+enum PlotStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum ZoneTier {
+  POSH
+  STANDARD
+  SUBURBAN
+}
+
+enum SlotType {
+  CAR
+  BIKE
+}
+
+enum SlotStatus {
+  AVAILABLE
+  OCCUPIED
+  RESERVED
+  MAINTENANCE
+}
+
+enum BookingStatus {
+  PENDING
+  ACTIVE
+  COMPLETED
+  CANCELLED
+  EXPIRED
+}
+
+enum PayoutStatus {
+  PENDING
+  PROCESSING
+  PAID
+}
+
+enum PaymentStatus {
+  INITIATED
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+enum TicketCategory {
+  BOOKING
+  PAYMENT
+  SAFETY
+  GENERAL
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum NotificationType {
+  BOOKING
+  PAYMENT
+  PROMO
+  SUPPORT
+  SAFETY
+  SYSTEM
+}
+
+enum NotificationChannel {
+  IN_APP
+  PUSH
+}
+
+enum IncidentCategory {
+  LOST_ITEM
+  THEFT
+  FRAUD
+  VEHICLE_DAMAGE
+  HARASSMENT
+  OTHER
+}
+
+enum IncidentSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum IncidentStatus {
+  REPORTED
+  INVESTIGATING
+  EVIDENCE_COLLECTED
+  RESOLVED
+  ESCALATED
+}
+
+// ─── Models ─────────────────────────────────────────────────────────────────────
+
+model User {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  phone      String   @unique
+  name       String?
+  email      String?
+  role       UserRole @default(CLIENT)
+  avatarUrl  String?  @map("avatar_url")
+  isVerified Boolean  @default(false) @map("is_verified")
+  kycData    Json?    @map("kyc_data")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  vehicles      Vehicle[]
+  bookings      Booking[]
+  plots         ParkingPlot[]
+  reviews       Review[]
+  notifications Notification[]
+  tickets       SupportTicket[]
+  incidents     SafetyIncident[]
+  refreshTokens RefreshToken[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  token           String   @unique
+  deviceId        String?  @map("device_id")
+  expiresAt       DateTime @map("expires_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model Vehicle {
+  id                 String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId             String      @map("user_id") @db.Uuid
+  type               VehicleType
+  registrationNumber String      @unique @map("registration_number")
+  make               String?
+  model              String?
+  color              String?
+  createdAt          DateTime    @default(now()) @map("created_at")
+
+  // Relations
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+
+  @@index([userId])
+  @@map("vehicles")
+}
+
+model ParkingPlot {
+  id            String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  providerId    String     @map("provider_id") @db.Uuid
+  name          String
+  address       String
+  city          String     @default("Kolkata")
+  zone          ZoneTier   @default(STANDARD)
+  latitude      Float
+  longitude     Float
+  totalCarSlots Int        @default(0) @map("total_car_slots")
+  totalBikeSlots Int       @default(0) @map("total_bike_slots")
+  basePriceCar  Decimal    @default(30) @map("base_price_car") @db.Decimal(10, 2)
+  basePriceBike Decimal    @default(10) @map("base_price_bike") @db.Decimal(10, 2)
+  operatingHours Json?     @map("operating_hours")
+  amenities     Json?
+  parkingLayout Json?      @map("parking_layout")
+  status        PlotStatus @default(PENDING)
+  rating        Float      @default(0)
+  reviewCount   Int        @default(0) @map("review_count")
+  createdAt     DateTime   @default(now()) @map("created_at")
+  updatedAt     DateTime   @updatedAt @map("updated_at")
+
+  // Relations
+  provider  User           @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  slots     ParkingSlot[]
+  images    PlotImage[]
+  bookings  Booking[]
+  reviews   Review[]
+  incidents SafetyIncident[]
+
+  @@index([providerId])
+  @@index([city])
+  @@index([zone])
+  @@index([status])
+  @@index([latitude, longitude])
+  @@map("parking_plots")
+}
+
+model ParkingSlot {
+  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  plotId    String     @map("plot_id") @db.Uuid
+  slotLabel String    @map("slot_label")
+  type      SlotType
+  rowIndex  Int        @map("row_index")
+  colIndex  Int        @map("col_index")
+  status    SlotStatus @default(AVAILABLE)
+  updatedAt DateTime   @updatedAt @map("updated_at")
+
+  // Relations
+  plot     ParkingPlot @relation(fields: [plotId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+
+  @@unique([plotId, slotLabel])
+  @@index([plotId])
+  @@index([plotId, status])
+  @@map("parking_slots")
+}
+
+model PlotImage {
+  id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  plotId    String  @map("plot_id") @db.Uuid
+  url       String
+  isPrimary Boolean @default(false) @map("is_primary")
+  sortOrder Int     @default(0) @map("sort_order")
+
+  // Relations
+  plot ParkingPlot @relation(fields: [plotId], references: [id], onDelete: Cascade)
+
+  @@index([plotId])
+  @@map("plot_images")
+}
+
+model Booking {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clientId        String        @map("client_id") @db.Uuid
+  slotId          String        @map("slot_id") @db.Uuid
+  plotId          String        @map("plot_id") @db.Uuid
+  vehicleId       String        @map("vehicle_id") @db.Uuid
+  startTime       DateTime      @map("start_time")
+  endTime         DateTime      @map("end_time")
+  durationHours   Int           @map("duration_hours")
+  baseAmount      Decimal       @map("base_amount") @db.Decimal(10, 2)
+  surgeMultiplier Decimal       @default(1.0) @map("surge_multiplier") @db.Decimal(4, 2)
+  totalAmount     Decimal       @map("total_amount") @db.Decimal(10, 2)
+  platformFee     Decimal       @map("platform_fee") @db.Decimal(10, 2)
+  providerAmount  Decimal       @map("provider_amount") @db.Decimal(10, 2)
+  status          BookingStatus @default(PENDING)
+  payoutStatus    PayoutStatus  @default(PENDING) @map("payout_status")
+  completedAt     DateTime?     @map("completed_at")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  // Relations
+  client  User        @relation(fields: [clientId], references: [id])
+  slot    ParkingSlot @relation(fields: [slotId], references: [id])
+  plot    ParkingPlot @relation(fields: [plotId], references: [id])
+  vehicle Vehicle     @relation(fields: [vehicleId], references: [id])
+  payment Payment?
+  review  Review?
+  tickets SupportTicket[]
+  incidents SafetyIncident[]
+
+  @@index([clientId])
+  @@index([plotId])
+  @@index([slotId])
+  @@index([status])
+  @@index([startTime, endTime])
+  @@map("bookings")
+}
+
+model Payment {
+  id                String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId         String        @unique @map("booking_id") @db.Uuid
+  razorpayPaymentId String?       @map("razorpay_payment_id")
+  razorpayOrderId   String?       @map("razorpay_order_id")
+  amount            Decimal       @db.Decimal(10, 2)
+  platformFee       Decimal       @map("platform_fee") @db.Decimal(10, 2)
+  providerPayout    Decimal       @map("provider_payout") @db.Decimal(10, 2)
+  status            PaymentStatus @default(INITIATED)
+  metadata          Json?
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  // Relations
+  booking Booking @relation(fields: [bookingId], references: [id])
+
+  @@index([razorpayOrderId])
+  @@map("payments")
+}
+
+model Review {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  plotId    String   @map("plot_id") @db.Uuid
+  bookingId String   @unique @map("booking_id") @db.Uuid
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  user    User        @relation(fields: [userId], references: [id])
+  plot    ParkingPlot @relation(fields: [plotId], references: [id])
+  booking Booking     @relation(fields: [bookingId], references: [id])
+
+  @@index([plotId])
+  @@index([userId])
+  @@map("reviews")
+}
+
+model SupportTicket {
+  id                     String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                 String         @map("user_id") @db.Uuid
+  bookingId              String?        @map("booking_id") @db.Uuid
+  chatwootConversationId String?        @map("chatwoot_conversation_id")
+  category               TicketCategory
+  status                 TicketStatus   @default(OPEN)
+  priority               TicketPriority @default(MEDIUM)
+  subject                String
+  createdAt              DateTime       @default(now()) @map("created_at")
+  updatedAt              DateTime       @updatedAt @map("updated_at")
+  resolvedAt             DateTime?      @map("resolved_at")
+
+  // Relations
+  user    User     @relation(fields: [userId], references: [id])
+  booking Booking? @relation(fields: [bookingId], references: [id])
+
+  @@index([userId])
+  @@index([status])
+  @@map("support_tickets")
+}
+
+model Notification {
+  id        String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String              @map("user_id") @db.Uuid
+  title     String
+  body      String
+  type      NotificationType
+  channel   NotificationChannel @default(IN_APP)
+  isRead    Boolean             @default(false) @map("is_read")
+  metadata  Json?
+  createdAt DateTime            @default(now()) @map("created_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+model PricingZone {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name              String
+  tier              ZoneTier
+  carBaseRate       Decimal  @map("car_base_rate") @db.Decimal(10, 2)
+  bikeBaseRate      Decimal  @map("bike_base_rate") @db.Decimal(10, 2)
+  peakHours         Json?    @map("peak_hours")
+  occasionSurcharges Json?   @map("occasion_surcharges")
+  // Note: PostGIS boundary polygon is managed via raw SQL (Prisma lacks native geography type)
+  // boundary column added via migration
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@map("pricing_zones")
+}
+
+model SafetyIncident {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reportedBy        String          @map("reported_by") @db.Uuid
+  bookingId         String?         @map("booking_id") @db.Uuid
+  plotId            String?         @map("plot_id") @db.Uuid
+  category          IncidentCategory
+  severity          IncidentSeverity @default(MEDIUM)
+  status            IncidentStatus   @default(REPORTED)
+  description       String
+  evidenceUrls      Json?           @map("evidence_urls")
+  cctvFootageUrl    String?         @map("cctv_footage_url")
+  policeReportNumber String?        @map("police_report_number")
+  cctvReviewed      Boolean         @default(false) @map("cctv_reviewed")
+  incidentTime      DateTime?       @map("incident_time")
+  reportedAt        DateTime        @default(now()) @map("reported_at")
+  resolvedAt        DateTime?       @map("resolved_at")
+  dataExpiresAt     DateTime?       @map("data_expires_at")
+
+  // Relations
+  reporter User         @relation(fields: [reportedBy], references: [id])
+  booking  Booking?     @relation(fields: [bookingId], references: [id])
+  plot     ParkingPlot? @relation(fields: [plotId], references: [id])
+
+  @@index([reportedBy])
+  @@index([plotId])
+  @@index([status])
+  @@index([dataExpiresAt])
+  @@map("safety_incidents")
+}

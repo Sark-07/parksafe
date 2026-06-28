@@ -1,0 +1,34 @@
+{
+  "name": "parksafe",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ParkSafe — Smart Parking Marketplace App",
+  "scripts": {
+    "dev:server": "turbo run dev --filter=@parksafe/server",
+    "dev:mobile": "turbo run dev --filter=@parksafe/mobile",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "db:generate": "turbo run db:generate --filter=@parksafe/server",
+    "db:migrate": "turbo run db:migrate --filter=@parksafe/server",
+    "db:push": "turbo run db:push --filter=@parksafe/server",
+    "db:seed": "turbo run db:seed --filter=@parksafe/server",
+    "clean": "turbo run clean"
+  },
+  "keywords": [
+    "parking",
+    "marketplace",
+    "kolkata",
+    "react-native",
+    "express"
+  ],
+  "author": "ParkSafe Team",
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@9.15.4",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "devDependencies": {
+    "turbo": "^2.10.0"
+  }
+}
