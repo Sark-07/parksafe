@@ -11,6 +11,8 @@ const accent = {
 };
 
 const semantic = {
+  success: '#4ADE80',       // Positive trends, completed
+  successLight: '#BBF7D0',
   warning: '#FBBF24',     // Expiring, surge pricing
   warningLight: '#FEF3C7',
   danger: '#EF4444',      // Occupied, errors, cancel

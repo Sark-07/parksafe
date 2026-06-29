@@ -67,8 +67,8 @@ export function Input({
             {
               color: theme.textPrimary,
             },
-            leftIcon && { paddingLeft: 0 },
-            rightIcon && { paddingRight: 0 },
+            leftIcon ? { paddingLeft: 0 } : undefined,
+            rightIcon ? { paddingRight: 0 } : undefined,
             style,
           ]}
           placeholderTextColor={theme.textTertiary}
