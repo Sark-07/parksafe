@@ -11,8 +11,20 @@ import { useThemeColors } from '@/hooks';
  * Checks auth state and redirects to appropriate flow.
  */
 export default function IndexScreen() {
-  const { isAuthenticated, isLoading, user } = useAuthStore();
+  const { isAuthenticated, isLoading, user, setLoading } = useAuthStore();
   const theme = useThemeColors();
+
+  // On mount, check for a persisted session.
+  // Since we don't have SecureStore token persistence yet,
+  // immediately mark loading as done so we redirect to login.
+  useEffect(() => {
+    const bootstrap = async () => {
+      // TODO: In the future, check SecureStore for a saved token
+      // and restore the session here. For now, just finish loading.
+      setLoading(false);
+    };
+    bootstrap();
+  }, []);
 
   // Still loading — show minimal splash
   if (isLoading) {
